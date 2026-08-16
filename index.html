@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kaleidoscope</title>
+<style>
+  :root {
+    --bg: #0b0c14;
+    --panel: rgba(20, 22, 34, 0.85);
+    --panel-border: rgba(255, 255, 255, 0.08);
+    --text: #e8e8f0;
+    --text-dim: #9a9ab0;
+    --accent: #7c9fff;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+  }
+  #canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  #panel {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 16px 18px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    width: 240px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+  #panel.collapsed {
+    transform: translateX(-260px);
+    opacity: 0;
+    pointer-events: none;
+  }
+  #panel h1 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0 0 12px 0;
+    letter-spacing: 0.2px;
+  }
+  .row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 14px;
+  }
+  .row label {
+    font-size: 12px;
+    color: var(--text-dim);
+    display: flex;
+    justify-content: space-between;
+  }
+  .row label span.val {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  button {
+    flex: 1;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  button:hover {
+    background: rgba(255,255,255,0.12);
+  }
+  button.primary {
+    background: var(--accent);
+    color: #0b0c14;
+    font-weight: 600;
+    border-color: transparent;
+  }
+  button.primary:hover {
+    filter: brightness(1.1);
+  }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+  }
+  .switch {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  .slider-toggle {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: rgba(255,255,255,0.15);
+    border-radius: 20px;
+    transition: 0.2s;
+  }
+  .slider-toggle:before {
+    content: "";
+    position: absolute;
+    height: 14px;
+    width: 14px;
+    left: 3px;
+    top: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: 0.2s;
+  }
+  input:checked + .slider-toggle {
+    background: var(--accent);
+  }
+  input:checked + .slider-toggle:before {
+    transform: translateX(16px);
+  }
+  #toggleHint {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  #toggleHint.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #hint {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: var(--text-dim);
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    padding: 6px 14px;
+    border-radius: 20px;
+    backdrop-filter: blur(10px);
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div id="panel">
+  <h1>✦ Kaleidoscope</h1>
+
+  <div class="row">
+    <label>Symmetry <span class="val" id="symVal">8</span></label>
+    <input type="range" id="symmetry" min="2" max="24" step="1" value="8">
+  </div>
+
+  <div class="row">
+    <label>Brush size <span class="val" id="sizeVal">6</span></label>
+    <input type="range" id="brushSize" min="1" max="40" step="1" value="6">
+  </div>
+
+  <div class="row">
+    <label>Trail fade <span class="val" id="fadeVal">0.06</span></label>
+    <input type="range" id="fade" min="1" max="40" step="1" value="22">
+  </div>
+
+  <div class="row">
+    <label>Hue speed <span class="val" id="hueVal">2</span></label>
+    <input type="range" id="hueSpeed" min="0" max="10" step="1" value="2">
+  </div>
+
+  <div class="toggle-row">
+    <span>Mirror strokes</span>
+    <label class="switch">
+      <input type="checkbox" id="mirror" checked>
+      <span class="slider-toggle"></span>
+    </label>
+  </div>
+
+  <div class="toggle-row">
+    <span>Glow</span>
+    <label class="switch">
+      <input type="checkbox" id="glow" checked>
+      <span class="slider-toggle"></span>
+    </label>
+  </div>
+
+  <div class="btn-row">
+    <button id="clearBtn">Clear</button>
+    <button id="saveBtn" class="primary">Save PNG</button>
+  </div>
+  <div class="btn-row" style="margin-top:8px;">
+    <button id="hideBtn">Hide panel (H)</button>
+  </div>
+</div>
+
+<div id="toggleHint">Press H to show panel</div>
+<div id="hint">Draw with your mouse or finger · Press H to hide/show controls</div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const panel = document.getElementById('panel');
+  const toggleHint = document.getElementById('toggleHint');
+  const hint = document.getElementById('hint');
+
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let cx, cy;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx = window.innerWidth / 2;
+    cy = window.innerHeight / 2;
+    // repaint background after resize so it isn't transparent black
+    ctx.fillStyle = '#0b0c14';
+    ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Controls
+  const symmetryEl = document.getElementById('symmetry');
+  const brushSizeEl = document.getElementById('brushSize');
+  const fadeEl = document.getElementById('fade');
+  const hueSpeedEl = document.getElementById('hueSpeed');
+  const mirrorEl = document.getElementById('mirror');
+  const glowEl = document.getElementById('glow');
+  const symVal = document.getElementById('symVal');
+  const sizeVal = document.getElementById('sizeVal');
+  const fadeVal = document.getElementById('fadeVal');
+  const hueVal = document.getElementById('hueVal');
+
+  function fadeAlpha() {
+    // map slider 1..40 -> alpha 0.14..0.004 (higher slider = longer trails = lower alpha)
+    const v = parseFloat(fadeEl.value);
+    return 0.14 - (v / 40) * 0.136;
+  }
+
+  symmetryEl.addEventListener('input', () => symVal.textContent = symmetryEl.value);
+  brushSizeEl.addEventListener('input', () => sizeVal.textContent = brushSizeEl.value);
+  fadeEl.addEventListener('input', () => fadeVal.textContent = fadeAlpha().toFixed(3));
+  hueSpeedEl.addEventListener('input', () => hueVal.textContent = hueSpeedEl.value);
+  fadeVal.textContent = fadeAlpha().toFixed(3);
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    ctx.fillStyle = '#0b0c14';
+    ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+  });
+
+  document.getElementById('saveBtn').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = 'kaleidoscope-' + Date.now() + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+
+  function setPanelVisible(visible) {
+    panel.classList.toggle('collapsed', !visible);
+    toggleHint.classList.toggle('visible', !visible);
+  }
+  document.getElementById('hideBtn').addEventListener('click', () => setPanelVisible(false));
+  toggleHint.addEventListener('click', () => setPanelVisible(true));
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'h' || e.key === 'H') {
+      setPanelVisible(panel.classList.contains('collapsed'));
+    }
+  });
+
+  // fade the intro hint after a while
+  setTimeout(() => { hint.style.opacity = '0'; }, 6000);
+
+  // Drawing state
+  let hue = 200;
+  let drawing = false;
+  let lastPoints = null; // array of {x,y} per symmetry segment, previous frame
+
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    if (e.touches && e.touches.length) {
+      return { x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top };
+    }
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function drawSegment(x0, y0, x1, y1, size, color, glow) {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = size;
+    ctx.strokeStyle = color;
+    if (glow) {
+      ctx.shadowBlur = size * 2;
+      ctx.shadowColor = color;
+    } else {
+      ctx.shadowBlur = 0;
+    }
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  function handleMove(pos) {
+    const sym = parseInt(symmetryEl.value, 10);
+    const size = parseFloat(brushSizeEl.value);
+    const mirror = mirrorEl.checked;
+    const glow = glowEl.checked;
+    const color = `hsl(${hue}, 90%, 65%)`;
+
+    // point relative to center
+    const dx = pos.x - cx;
+    const dy = pos.y - cy;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const angle = Math.atan2(dy, dx);
+
+    const segAngle = (Math.PI * 2) / sym;
+    const points = [];
+    for (let i = 0; i < sym; i++) {
+      const a = angle + segAngle * i;
+      const px = cx + Math.cos(a) * dist;
+      const py = cy + Math.sin(a) * dist;
+      points.push({ x: px, y: py });
+      if (mirror) {
+        const ma = -angle + segAngle * i;
+        const mx = cx + Math.cos(ma) * dist;
+        const my = cy + Math.sin(ma) * dist;
+        points.push({ x: mx, y: my });
+      }
+    }
+
+    if (lastPoints && lastPoints.length === points.length) {
+      for (let i = 0; i < points.length; i++) {
+        drawSegment(lastPoints[i].x, lastPoints[i].y, points[i].x, points[i].y, size, color, glow);
+      }
+    } else {
+      // just draw dots for first frame
+      for (let i = 0; i < points.length; i++) {
+        drawSegment(points[i].x, points[i].y, points[i].x + 0.1, points[i].y + 0.1, size, color, glow);
+      }
+    }
+    lastPoints = points;
+
+    hue = (hue + parseFloat(hueSpeedEl.value)) % 360;
+  }
+
+  function pointerDown(e) {
+    drawing = true;
+    lastPoints = null;
+    handleMove(getPos(e));
+    hint.style.opacity = '0';
+  }
+  function pointerMove(e) {
+    if (!drawing) return;
+    e.preventDefault();
+    handleMove(getPos(e));
+  }
+  function pointerUp() {
+    drawing = false;
+    lastPoints = null;
+  }
+
+  canvas.addEventListener('mousedown', pointerDown);
+  canvas.addEventListener('mousemove', pointerMove);
+  window.addEventListener('mouseup', pointerUp);
+
+  canvas.addEventListener('touchstart', (e) => { e.preventDefault(); pointerDown(e); }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => { e.preventDefault(); pointerMove(e); }, { passive: false });
+  canvas.addEventListener('touchend', (e) => { e.preventDefault(); pointerUp(); }, { passive: false });
+
+  // Ambient fade loop so trails slowly dissolve even while idle,
+  // giving drawings a soft "living" quality.
+  function tick() {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = `rgba(11, 12, 20, ${fadeAlpha()})`;
+    ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+    ctx.restore();
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
